@@ -262,9 +262,33 @@ fun KeyCircular(
     borderColor: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    dragAim: Boolean = false,
+    onToggleDragAim: (() -> Unit)? = null,
 ) {
     Box(modifier = modifier.padding(8.dp)) {
         CircularTextField(value = value, borderColor, onClick = onClick)
+        if (onToggleDragAim != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(0.dp, 34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (dragAim) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                    )
+                    .clickable(onClick = onToggleDragAim)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    "AIM",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        color = if (dragAim) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+        }
         RemoveButton(
             modifier = Modifier
                 .align(Alignment.Center)

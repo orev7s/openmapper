@@ -476,6 +476,9 @@ class EventHandler(
     private var wasdMask = 0
     private var lastWasdMask = 0
 
+    // pointers of held drag-aim keys: they follow mouse movement while held
+    private val dragAimPointers = HashSet<Int>()
+
     private val keyIdMap = HashMap<Int, Int>(64)
     private var nextKeyId = 0
 
@@ -593,6 +596,11 @@ class EventHandler(
 
     private fun handleKeyDown(keyCode: Int, pointerId: Int) {
         keyMap[keyCode]?.let {
+            if (it.dragAim && it.type != KeymapType.CANCELABLE) {
+                eventInjector.injectPointer(pointerId, it.position, it.end!!)
+                dragAimPointers.add(pointerId)
+                return
+            }
             if (keyCode == appConfig.shootingModeKeyCode) {
                 toggleShootingMode()
                 return
@@ -622,6 +630,11 @@ class EventHandler(
 //        val cancelKey = keyCode or KEYCODE_CANCEL
         val id = keyId(keyCode)
         keyMap[keyCode]?.let {
+            if (it.dragAim && it.type != KeymapType.CANCELABLE) {
+                dragAimPointers.remove(pointerId)
+                eventInjector.releasePointer(pointerId)
+                return
+            }
             if (it.type == KeymapType.CANCELABLE){
                 cancelToggle[id] = if (cancelToggle[id]){
                     keyMap[keyCode or KEYCODE_CANCEL]?.let {
@@ -673,6 +686,10 @@ class EventHandler(
     }
 
     fun handlePointerMove(position: Offset): Boolean {
+        if (dragAimPointers.isNotEmpty()) {
+            dragAimPointers.forEach { eventInjector.updatePointerPosition(it, position) }
+            return true
+        }
         val pointerId = if (shootingMode)
             pointerIds[appConfig.shootingModeKeyCode]
         else
@@ -766,7 +783,7 @@ class EventHandler(
                         position + Offset(x = item.size - shrinkSize, y = item.size - shrinkSize)
                     position = Offset(position.x + shrinkSize, position.y + shrinkSize)
 
-                    keyMap[k] = KeyMap(position = position, end = end)
+                    keyMap[k] = KeyMap(position = position, end = end, dragAim = item.dragAim)
                     alloc(k)
                 }
 
@@ -825,6 +842,7 @@ class EventHandler(
     fun clear() {
         eventInjector.clear()
         pressed.fill(false)
+        dragAimPointers.clear()
         wasdMask = 0
         shootingMode = false
     }

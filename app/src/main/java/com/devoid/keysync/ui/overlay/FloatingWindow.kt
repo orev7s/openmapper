@@ -222,8 +222,14 @@ fun ItemsContainer(
                             keyFocusRequester.requestFocus()
                         }
 
+                        var dragAim by remember(item.id) { mutableStateOf(item.dragAim) }
                         KeyCircular(
                             value = text,
+                            dragAim = dragAim,
+                            onToggleDragAim = {
+                                dragAim = !dragAim
+                                item.dragAim = dragAim
+                            },
                             onRemove = {
                                 onRemove(item.id)
                             },

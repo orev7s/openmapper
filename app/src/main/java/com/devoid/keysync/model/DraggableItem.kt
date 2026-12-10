@@ -20,10 +20,11 @@ sealed class DraggableItem {
         override val id: Int,
         override var position: Offset,
         var keyCode:Int? = null,
-        var size: Int
+        var size: Int,
+        var dragAim: Boolean = false
     ) : DraggableItem(){
         override fun copy(id: Int, position: Offset): DraggableItem =
-            VariableKey(id, position, keyCode, size)
+            VariableKey(id, position, keyCode, size, dragAim)
 
     }
 
@@ -75,6 +76,7 @@ data class KeyMap(
     val position: Offset,
     val center: Offset? = null,
     val end: Offset? = null,
+    val dragAim: Boolean = false,
 )
 
 enum class KeymapType {
