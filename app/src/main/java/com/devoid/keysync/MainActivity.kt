@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        intent.action?.let {
+        if (savedInstanceState == null) intent.action?.let {
             if (it == INTENT_ACTION_SETTINGS) {
                 navigateTo.value = SettingsScreen
             }

@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +73,12 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateAbout: () -> Unit = {}
 ) {
-    var newConfig by remember { mutableStateOf(appConfig) }
+    var newConfig by rememberSaveable(
+        stateSaver = Saver<AppConfig, String>(
+            save = { kotlinx.serialization.json.Json.encodeToString(AppConfig.serializer(), it) },
+            restore = { kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(AppConfig.serializer(), it) }
+        )
+    ) { mutableStateOf(appConfig) }
     val def = AppConfig.Default
     Scaffold(
         topBar = {

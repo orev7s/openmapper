@@ -67,7 +67,14 @@ class FloatingWindowStateManager @Inject constructor(
     private val _containerItems = MutableStateFlow(listOf<DraggableItem>())
     val containerItems = _containerItems.asStateFlow()
 
-    val isShootingMode = eventHandler.shootingModeFlow
+    private val _isShootingMode = MutableStateFlow(false)
+    val isShootingMode = _isShootingMode.asStateFlow()
+    init {
+        // Touch the backend (may spawn `su`) off the main thread.
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            eventHandler.shootingModeFlow.collect { _isShootingMode.value = it }
+        }
+    }
 
     private var cursorBeforeAim: Offset? = null
     private var activeSnap: SnapMode = SnapMode.NONE
