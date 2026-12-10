@@ -3,6 +3,8 @@ package com.devoid.keysync.util
 import android.view.KeyEvent
 import com.devoid.keysync.domain.KEYCODE_LMC
 import com.devoid.keysync.domain.KEYCODE_MMC
+import com.devoid.keysync.domain.KEYCODE_WHEEL_DOWN
+import com.devoid.keysync.domain.KEYCODE_WHEEL_UP
 import com.devoid.keysync.domain.KEYCODE_RMC
 
 fun String.capitalizeFirst():String{
@@ -13,6 +15,8 @@ fun Int.keyCodeToString():String{
         KEYCODE_LMC -> "LMB"
         KEYCODE_RMC -> "RMB"
         KEYCODE_MMC -> "MMB"
+        KEYCODE_WHEEL_UP -> "WHL+"
+        KEYCODE_WHEEL_DOWN -> "WHL-"
         else-> KeyEvent.keyCodeToString(this).replace("KEYCODE_","").takeIf { it!="1001" }?:"Unknown"
     }
 }

@@ -8,6 +8,12 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.IBinder
 import android.util.Log
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -104,6 +110,7 @@ class FloatingBubbleService : Service() {
         val launchedPackageName = intent?.getStringExtra(INTENT_EXTRA_PACAKAGE)
         launchedPackageName?.let {
             stateManager.get().loadButtonsConfig(it)
+            startForegroundMonitor(it)
         }
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)
@@ -191,6 +198,17 @@ class FloatingBubbleService : Service() {
             containerView?.requestFocus()
             containerView?.requestPointerCapture()
         }, 1000)
+        // the game is usually not focused yet when the overlay starts, so keep retrying capture
+        scope.launch {
+            while (isActive) {
+                delay(1000)
+                val v = containerView ?: continue
+                if (!stateManager.get().isBubbleExpanded.value && !v.hasPointerCapture()) {
+                    v.requestFocus()
+                    v.requestPointerCapture()
+                }
+            }
+        }
     }
 
 
@@ -269,6 +287,53 @@ class FloatingBubbleService : Service() {
         return composeView
     }
 
+
+    private var monitorJob: Job? = null
+
+    /** Stops the overlay once the user has left the game for another app (needs Usage Access). */
+    private fun startForegroundMonitor(gamePackage: String) {
+        monitorJob?.cancel()
+        monitorJob = scope.launch(Dispatchers.Default) {
+            val usm = getSystemService(UsageStatsManager::class.java) ?: return@launch
+            var lastQuery = System.currentTimeMillis() - 10 * 60_000
+            var current: String? = null
+            var seen = false
+            var away = 0
+            while (isActive) {
+                delay(1500)
+                if (!stateManager.get().keysConfig.value.autoCloseOverlay) continue
+                val now = System.currentTimeMillis()
+                try {
+                    val events = usm.queryEvents(lastQuery, now)
+                    val e = UsageEvents.Event()
+                    while (events.hasNextEvent()) {
+                        events.getNextEvent(e)
+                        if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) current = e.packageName
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "usage query failed", t)
+                    continue
+                }
+                lastQuery = now - 1000
+                when {
+                    current == gamePackage -> {
+                        seen = true
+                        away = 0
+                    }
+
+                    !seen || current == null || current == packageName || current == "com.android.systemui" -> away = 0
+                    else -> {
+                        away++
+                        if (away >= 2) {
+                            Log.i(TAG, "left game for $current, stopping overlay")
+                            withContext(Dispatchers.Main) { stopSelf() }
+                            return@launch
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     override fun onBind(p0: Intent?): IBinder? {
         return null

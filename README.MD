@@ -1,3 +1,13 @@
+> [!WARNING]
+> ## 🚧 Under maintenance, not finished yet
+> This repository is a **work-in-progress fork** of **[aka-munan/keysync](https://github.com/aka-munan/keysync)**. It is **not** the original project and is not affiliated with its author. All credit for KeySync goes to the original author, [@aka-munan](https://github.com/aka-munan).
+>
+> Work here is still in progress (bug fixes, stability and cleanup, plus an unfinished per-key drag-to-aim feature) and nothing is released or guaranteed to work. **When the work is done, this fork will be rebranded under its own name.** Until then, please use the [original repository](https://github.com/aka-munan/keysync) for stable builds.
+>
+> Licensed under Apache-2.0, same as upstream. See `LICENSE` and `NOTICE`.
+
+---
+
 # KeySync
 
 KeySync is an Android app that allows users to play games using an external keyboard and mouse

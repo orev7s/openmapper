@@ -1,6 +1,7 @@
 package com.devoid.keysync.service
 
 import android.annotation.SuppressLint
+import kotlinx.coroutines.cancel
 import android.content.Context
 import android.content.res.Resources
 import android.os.Build
@@ -12,10 +13,13 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.datastore.preferences.core.Preferences
 import com.devoid.keysync.data.local.DataStoreManager
 import com.devoid.keysync.model.AppConfig
+import com.devoid.keysync.model.SnapMode
 import com.devoid.keysync.model.DraggableItem
 import com.devoid.keysync.model.DraggableItemType
 import com.devoid.keysync.domain.EventHandler
 import com.devoid.keysync.data.external.ShizukuSystemServerAPi
+import com.devoid.keysync.data.external.RootInputApi
+import com.devoid.keysync.data.external.InputBackend
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +38,12 @@ class FloatingWindowStateManager @Inject constructor(
 
     val scope = CoroutineScope(Dispatchers.Main +SupervisorJob())
 
-    private val shizukuSystemServerAPi = ShizukuSystemServerAPi()
-    private val eventHandler: EventHandler by lazy { shizukuSystemServerAPi.getEventHandler() }
+    private val shizukuSystemServerAPi by lazy { ShizukuSystemServerAPi() }
+    private var rootApi: RootInputApi? = null
+    private val eventHandler: EventHandler by lazy {
+        if (InputBackend.rootGranted) RootInputApi(context).also { rootApi = it }.getEventHandler()
+        else shizukuSystemServerAPi.getEventHandler()
+    }
     val windowManager: WindowManager by lazy { context.getSystemService(WindowManager::class.java) }
     private val displayMetrics = context.resources.displayMetrics
 
@@ -47,7 +55,7 @@ class FloatingWindowStateManager @Inject constructor(
     private val _appConfig =MutableStateFlow(AppConfig.Default)
     val keysConfig = _appConfig.asStateFlow()
 
-    val sensitivity = (10f * pointerSensitivity.value)//at max 10x the original offset
+    private val sensitivityMult get() = pointerSensitivity.value * 2f
 
     private val _isBubbleExpanded = MutableStateFlow(false)
     val isBubbleExpanded = _isBubbleExpanded.asStateFlow()
@@ -61,6 +69,25 @@ class FloatingWindowStateManager @Inject constructor(
 
     val isShootingMode = eventHandler.shootingModeFlow
 
+    private var cursorBeforeAim: Offset? = null
+    private var activeSnap: SnapMode = SnapMode.NONE
+
+    init {
+        eventHandler.onDragAimStart = { target, keySnap ->
+            activeSnap = if (isShootingMode.value) SnapMode.NONE else (keySnap ?: _appConfig.value.snapMode)
+            if (activeSnap != SnapMode.NONE) {
+                if (cursorBeforeAim == null) cursorBeforeAim = _mousePointerOffset.value
+                _mousePointerOffset.value = target
+            }
+        }
+        eventHandler.onDragAimEnd = {
+            if (activeSnap == SnapMode.SNAP_RETURN) {
+                cursorBeforeAim?.let { _mousePointerOffset.value = it }
+            }
+            cursorBeforeAim = null
+        }
+    }
+
     init {
         scope.launch {
             isBubbleExpanded.drop(1).collect{isExpanded->
@@ -72,6 +99,9 @@ class FloatingWindowStateManager @Inject constructor(
                     dataStoreManager.save(it,containerItems.value)
                 }
                 _appConfig.value = dataStoreManager.getKeyConfig(DataStoreManager.KEYS_CONFIG).first()
+                eventHandler.appConfig = _appConfig.value
+                eventHandler.setCancelableTouchMode(_appConfig.value.cancellableTouchMode)
+                eventHandler.setNormalBtnTouchMode(_appConfig.value.normalBtnTouchMode)
             }
         }
         scope.launch {
@@ -88,6 +118,18 @@ class FloatingWindowStateManager @Inject constructor(
         scope.launch {
             _containerItems.value=dataStoreManager.getButtons(buttonConfigKey!!).first()
             eventHandler.updateKeyMapping(containerItems.value)
+            // button sizes / WASD anchors are only known once the overlay has been laid out,
+            // so rebuild the mapping a few times right after launch (no Edit -> Apply needed)
+            scope.launch {
+                _appConfig.value = dataStoreManager.getKeyConfig(DataStoreManager.KEYS_CONFIG).first()
+                eventHandler.appConfig = _appConfig.value
+                eventHandler.setCancelableTouchMode(_appConfig.value.cancellableTouchMode)
+                eventHandler.setNormalBtnTouchMode(_appConfig.value.normalBtnTouchMode)
+                for (d in longArrayOf(600, 900, 1500)) {
+                    kotlinx.coroutines.delay(d)
+                    if (!_isBubbleExpanded.value && !eventHandler.hasActiveInput) eventHandler.updateKeyMapping(containerItems.value)
+                }
+            }
             dataStoreManager.getFloat(DataStoreManager.OVERLAY_OPACITY).first()?.let {
                 overlayOpacity.value = it
             }
@@ -164,6 +206,7 @@ class FloatingWindowStateManager @Inject constructor(
     fun onKeyEvent(keyEvent: KeyEvent): Boolean {
         if (_isBubbleExpanded.value)
             return false
+        eventHandler.mousePointerPosition = pointerOffset.value
         return eventHandler.handleKeyEvent(keyEvent)
     }
 
@@ -181,19 +224,30 @@ class FloatingWindowStateManager @Inject constructor(
                 eventHandler.handleMouseButton(motionEvent.actionButton, false)
             }
 
+            MotionEvent.ACTION_SCROLL -> {
+                val v = motionEvent.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if (v > 0f) eventHandler.handleScroll(true)
+                else if (v < 0f) eventHandler.handleScroll(false)
+            }
+
             MotionEvent.ACTION_MOVE -> {
-                val offset = Offset(
-                    motionEvent.rawX,
-                    motionEvent.rawY
-                ) * sensitivity
-                if (!isShootingMode.value) {
+                val cfg = _appConfig.value
+                val raw = Offset(motionEvent.rawX, motionEvent.rawY)
+                val offset = raw * (cfg.mouseSensitivity * sensitivityMult)
+                val aimMult = cfg.aimSensitivity * sensitivityMult
+                val aimOffset = Offset(
+                    raw.x * aimMult,
+                    raw.y * aimMult * cfg.aimYRatio * (if (cfg.invertAimY) -1f else 1f)
+                )
+                val holdCursor = eventHandler.isDragAiming && activeSnap != SnapMode.NONE
+                if (!isShootingMode.value && !holdCursor) {
                     val position = _mousePointerOffset.value + offset
                     _mousePointerOffset.value = Offset(
                         position.x.coerceIn(0f, displayMetrics.widthPixels.toFloat()),
                         position.y.coerceIn(0f, displayMetrics.heightPixels.toFloat())
                     )
                 }
-                return eventHandler.handlePointerMove(offset)
+                return eventHandler.handlePointerMove(offset, aimOffset)
 
             }
         }
@@ -207,6 +261,9 @@ class FloatingWindowStateManager @Inject constructor(
     fun onDestroy(){
         _isBubbleExpanded.value = false
         eventHandler.clear()
+        rootApi?.close()
+        rootApi = null
+        scope.cancel()
     }
 
     @SuppressLint("InternalInsetResource", "DiscouragedApi")

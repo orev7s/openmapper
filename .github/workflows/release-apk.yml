@@ -14,6 +14,7 @@ jobs:
     environment: build-env
     outputs:
       version_name: ${{ steps.version.outputs.version_name }}
+      skip: ${{ steps.version_check.outputs.skip }}
 
     steps:
       - name: Checkout code
@@ -86,7 +87,7 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
-    if: needs.build.outputs.version_name != ''
+    if: needs.build.outputs.version_name != '' && needs.build.outputs.skip != 'true'
 
     steps:
       - name: Download APK

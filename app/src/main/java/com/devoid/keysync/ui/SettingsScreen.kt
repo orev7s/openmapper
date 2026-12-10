@@ -1,39 +1,40 @@
 package com.devoid.keysync.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,12 +48,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.compose.ui.unit.sp
 import com.devoid.keysync.model.AppConfig
+import com.devoid.keysync.model.InputBackendType
+import com.devoid.keysync.model.SnapMode
 import com.devoid.keysync.model.ThemePreference
 import com.devoid.keysync.model.TouchMode
 import com.devoid.keysync.util.capitalizeFirst
@@ -70,335 +72,292 @@ fun SettingsScreen(
     onNavigateAbout: () -> Unit = {}
 ) {
     var newConfig by remember { mutableStateOf(appConfig) }
+    val def = AppConfig.Default
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = {
-                    Text(text = "Settings")
-                },
+                title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            contentDescription = "Back"
-                        )
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Back")
                     }
-                }, actions = {
-                    Button(modifier = Modifier.padding(end = 8.dp), enabled = newConfig != appConfig, onClick = {
-                        onSave(newConfig)
-                    }) {
-                        Text("Save")
-                    }
-                })
+                },
+                actions = {
+                    Button(
+                        modifier = Modifier.padding(end = 12.dp),
+                        enabled = newConfig != appConfig,
+                        onClick = { onSave(newConfig) }
+                    ) { Text("Save") }
+                }
+            )
         }
     ) { innerPadding ->
-        val scrollState = rememberScrollState()
-        Box(
+        Column(
             Modifier
                 .padding(innerPadding)
-                .padding(8.dp)
-                .verticalScroll(state = scrollState)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Card {
-                    Column(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Text(
-                            "Key Configuration",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Row {
-                            KeyConfigTextField(title = "Toggle Shooting Mode:", value = newConfig.shootingModeKeyCode.keyCodeToString()) {
-                                newConfig=newConfig.copy(shootingModeKeyCode = it.nativeKeyEvent.keyCode)
-                                return@KeyConfigTextField true
-                            }
-                        }
-                        HorizontalDivider()
-                        KeyConfigTextField(title = "Fire:", value = newConfig.fireKeyCode.keyCodeToString()) {
-                            newConfig=newConfig.copy(fireKeyCode = it.nativeKeyEvent.keyCode)
-                            return@KeyConfigTextField true
-                        }
-                        HorizontalDivider()
-                        KeyConfigTextField(title = "Scope:", value = newConfig.scopeKeyCode.keyCodeToString()) {
-                            newConfig=newConfig.copy(scopeKeyCode = it.nativeKeyEvent.keyCode)
-                            return@KeyConfigTextField true
-                        }
-                    }
-                }
-                Card {
-                    Column(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Button Size",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text("${(newConfig.buttonScale * 100).roundToInt()} %")
-                        }
-                        Slider(value = newConfig.buttonScale,
-                            valueRange = 0f..2f, steps = 0, onValueChange = {
-                                newConfig = newConfig.copy(buttonScale = it)
-                            })
-                    }
-                }
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            Text(
-                                "Delete data",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                modifier = Modifier.padding(top = 8.dp),
-                                text = "Delete Keymapping for removed apps",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(checked = newConfig.deleteDataOnRemove, onCheckedChange = {
-                            newConfig = newConfig.copy(deleteDataOnRemove = it)
-                        })
-                    }
-                }
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    var cancellableDropDownExpanded by remember { mutableStateOf(false) }
-                    var scopeDropDownExpanded by remember { mutableStateOf(false) }
+            SettingsSection("Input method", "Choose how KeySync sends touches. Nothing is detected automatically.") {
+                ChoiceRow(
+                    title = "Backend",
+                    desc = "Root needs su access. Shizuku must be running.",
+                    options = listOf(InputBackendType.ROOT, InputBackendType.SHIZUKU),
+                    selected = newConfig.inputBackend,
+                    label = { if (it == InputBackendType.ROOT) "Root" else "Shizuku" }
+                ) { newConfig = newConfig.copy(inputBackend = it) }
+            }
 
-                    ConstraintLayout(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        val (title,
-                            cancelTitle,
-                            cancelBody,
-                            cancelSelector,
-                            divider1,
-                            scopeTitle,
-                            scopeBody,
-                            scopeSelector) = createRefs()
-                        Text(
-                            "Touch Mode",
-                            modifier = Modifier.constrainAs(title) {
-                                top.linkTo(parent.top)
-                                start.linkTo(parent.start)
-                            },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            "Cancelable Button",
-                            modifier = Modifier
-                                .constrainAs(cancelTitle) {
-                                    top.linkTo(title.bottom)
-                                }
-                                .padding(top = 8.dp),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            modifier = Modifier
-                                .constrainAs(cancelBody) {
-                                    top.linkTo(cancelTitle.bottom)
-                                }
-                                .padding(top = 8.dp),
-                            text = "Touch behaviour for cancelable buttons",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedCard(modifier = Modifier.constrainAs(cancelSelector) {
-                            bottom.linkTo(cancelBody.bottom)
-                            top.linkTo(cancelTitle.top)
-                            end.linkTo(parent.end)
-                        }, onClick = { cancellableDropDownExpanded = true }) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .widthIn(min = 60.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    newConfig.cancellableTouchMode.name.capitalizeFirst(),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
-                            }
-                            DropdownMenu(
-                                expanded = cancellableDropDownExpanded,
-                                onDismissRequest = { cancellableDropDownExpanded = false }) {
-                                TouchMode.entries.forEach {
-                                    DropdownMenuItem(
-                                        text = { Text(it.name.capitalizeFirst()) },
-                                        onClick = {
-                                            newConfig = newConfig.copy(cancellableTouchMode = it)
-                                            cancellableDropDownExpanded = false
-                                        })
-                                }
-                            }
-                        }
-                        HorizontalDivider(
-                            Modifier
-                                .constrainAs(divider1) {
-                                    top.linkTo(cancelBody.bottom)
-                                }
-                                .padding(top = 8.dp))
-                        Text(
-                            "Scope",
-                            modifier = Modifier
-                                .constrainAs(scopeTitle) {
-                                    top.linkTo(divider1.bottom)
-                                }
-                                .padding(top = 8.dp),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            modifier = Modifier
-                                .constrainAs(scopeBody) {
-                                    top.linkTo(scopeTitle.bottom)
-                                }
-                                .padding(top = 8.dp),
-                            text = "Touch behaviour for Scope button",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedCard(modifier = Modifier.constrainAs(scopeSelector) {
-                            bottom.linkTo(scopeBody.bottom)
-                            top.linkTo(scopeTitle.top)
-                            end.linkTo(parent.end)
-                        }, onClick = { scopeDropDownExpanded = true }) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .widthIn(min = 60.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    newConfig.normalBtnTouchMode.name.capitalizeFirst(),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
-                            }
-                            DropdownMenu(
-                                expanded = scopeDropDownExpanded,
-                                onDismissRequest = { scopeDropDownExpanded = false }) {
-                                TouchMode.entries.forEach {
-                                    DropdownMenuItem(
-                                        text = { Text(it.name.capitalizeFirst()) },
-                                        onClick = {
-                                            newConfig = newConfig.copy(normalBtnTouchMode = it)
-                                            scopeDropDownExpanded = false
-                                        })
-                                }
-                            }
+            SettingsSection("Sensitivity", "Fine tune how fast the cursor and aiming move.") {
+                SliderRow("Cursor speed", "Speed of the on-screen mouse pointer", newConfig.mouseSensitivity, 0.1f..4f, def.mouseSensitivity) {
+                    newConfig = newConfig.copy(mouseSensitivity = it)
+                }
+                RowDivider()
+                SliderRow("Aim speed", "Speed while aiming (shooting mode and AIM keys)", newConfig.aimSensitivity, 0.1f..4f, def.aimSensitivity) {
+                    newConfig = newConfig.copy(aimSensitivity = it)
+                }
+                RowDivider()
+                SliderRow("Vertical ratio", "Vertical aim speed relative to horizontal", newConfig.aimYRatio, 0.25f..2f, def.aimYRatio) {
+                    newConfig = newConfig.copy(aimYRatio = it)
+                }
+                RowDivider()
+                SliderRow("Zone speed", "Extra multiplier while inside a ZONE key", newConfig.zoneSensitivity, 0.1f..3f, def.zoneSensitivity) {
+                    newConfig = newConfig.copy(zoneSensitivity = it)
+                }
+                RowDivider()
+                ToggleRow("Invert vertical aim", "Moving the mouse up aims down", newConfig.invertAimY) {
+                    newConfig = newConfig.copy(invertAimY = it)
+                }
+            }
+
+            SettingsSection("Aim & zone", "What the cursor does when an AIM or ZONE key is held.") {
+                ChoiceRow(
+                    title = "Cursor snapping",
+                    desc = "Snap the cursor onto the button while the key is held",
+                    options = SnapMode.entries,
+                    selected = newConfig.snapMode,
+                    label = {
+                        when (it) {
+                            SnapMode.NONE -> "Don't snap"
+                            SnapMode.SNAP_RETURN -> "Snap & return"
+                            SnapMode.SNAP_STAY -> "Snap & stay"
                         }
                     }
+                ) { newConfig = newConfig.copy(snapMode = it) }
+                RowDivider()
+                SliderRow(
+                    "Wheel tap length", "How long a mouse-wheel key presses the button",
+                    newConfig.wheelTapMs.toFloat(), 20f..250f, def.wheelTapMs.toFloat(),
+                    format = { "${it.roundToInt()} ms" }
+                ) { newConfig = newConfig.copy(wheelTapMs = it.roundToInt()) }
+            }
 
+            SettingsSection("Key bindings", "Click a field, then press the key you want.") {
+                KeyConfigTextField(title = "Toggle shooting mode", value = newConfig.shootingModeKeyCode.keyCodeToString()) {
+                    newConfig = newConfig.copy(shootingModeKeyCode = it.nativeKeyEvent.keyCode)
+                    true
+                }
+                RowDivider()
+                KeyConfigTextField(title = "Fire", value = newConfig.fireKeyCode.keyCodeToString()) {
+                    newConfig = newConfig.copy(fireKeyCode = it.nativeKeyEvent.keyCode)
+                    true
+                }
+                RowDivider()
+                KeyConfigTextField(title = "Scope", value = newConfig.scopeKeyCode.keyCodeToString()) {
+                    newConfig = newConfig.copy(scopeKeyCode = it.nativeKeyEvent.keyCode)
+                    true
+                }
+            }
 
-                }
+            SettingsSection("Touch behaviour") {
+                ChoiceRow(
+                    title = "Cancelable buttons",
+                    desc = "Touch behaviour for cancelable buttons",
+                    options = TouchMode.entries,
+                    selected = newConfig.cancellableTouchMode,
+                    label = { it.name.capitalizeFirst() }
+                ) { newConfig = newConfig.copy(cancellableTouchMode = it) }
+                RowDivider()
+                ChoiceRow(
+                    title = "Normal buttons",
+                    desc = "Touch behaviour for all other buttons",
+                    options = TouchMode.entries,
+                    selected = newConfig.normalBtnTouchMode,
+                    label = { it.name.capitalizeFirst() }
+                ) { newConfig = newConfig.copy(normalBtnTouchMode = it) }
+            }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    var dropDownExpanded by remember { mutableStateOf(false) }
-                    Row(
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        ) {
-                            Text(
-                                "Theme",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
-                            )
-                            Text(
-                                modifier = Modifier.padding(top = 8.dp),
-                                text = "Set theme preference for this app",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        OutlinedCard(onClick = { dropDownExpanded = true }) {
-                            Row(
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .widthIn(min = 60.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    newConfig.themePreference.name.capitalizeFirst(),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
-                            }
-                            DropdownMenu(
-                                expanded = dropDownExpanded,
-                                onDismissRequest = { dropDownExpanded = false }) {
-                                ThemePreference.entries.forEach {
-                                    DropdownMenuItem(
-                                        text = { Text(it.name.capitalizeFirst()) },
-                                        onClick = {
-                                            newConfig = newConfig.copy(themePreference = it)
-                                            dropDownExpanded = false
-                                        })
-                                }
-                            }
-                        }
+            SettingsSection("Overlay") {
+                SliderRow("Button size", "Default size of overlay buttons", newConfig.buttonScale, 0.4f..2f, def.buttonScale) {
+                    newConfig = newConfig.copy(buttonScale = it)
+                }
+                RowDivider()
+                ToggleRow("Close overlay when leaving the game", "Needs Usage Access permission", newConfig.autoCloseOverlay) {
+                    newConfig = newConfig.copy(autoCloseOverlay = it)
+                }
+                RowDivider()
+                ToggleRow("Delete data on remove", "Delete key mapping for removed apps", newConfig.deleteDataOnRemove) {
+                    newConfig = newConfig.copy(deleteDataOnRemove = it)
+                }
+            }
 
-                    }
-                }
-                FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                    newConfig = AppConfig.Default
-                }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null)
-                        Text(
-                            modifier = Modifier.padding(start = 16.dp),
-                            text = "Reset To Defaults",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = onNavigateAbout) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
-                    ) {
-                        Icon(Icons.Rounded.Info, contentDescription = null)
-                        Text(
-                            modifier = Modifier.padding(start = 16.dp),
-                            text = "About",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+            SettingsSection("Appearance") {
+                ChoiceRow(
+                    title = "Theme",
+                    desc = "Set theme preference for this app",
+                    options = ThemePreference.entries,
+                    selected = newConfig.themePreference,
+                    label = { it.name.replace('_', ' ').capitalizeFirst() }
+                ) { newConfig = newConfig.copy(themePreference = it) }
+            }
+
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { newConfig = AppConfig.Default.copy(inputBackend = newConfig.inputBackend) }
+            ) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                Text("Reset to defaults", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+            }
+            FilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = onNavigateAbout) {
+                Icon(Icons.Rounded.Info, contentDescription = null)
+                Text("About", modifier = Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    subtitle: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 8.dp)) {
+            Text(
+                title.uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            Column(Modifier.padding(vertical = 4.dp)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    )
+}
+
+@Composable
+private fun RowTitle(title: String, desc: String?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+        if (desc != null) {
+            Text(
+                desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, desc: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowTitle(title, desc, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SliderRow(
+    title: String,
+    desc: String?,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    default: Float,
+    format: (Float) -> String = { "%.2fx".format(it) },
+    onChange: (Float) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RowTitle(title, desc, Modifier.weight(1f))
+            if (value != default) {
+                TextButton(onClick = { onChange(default) }) { Text("Reset") }
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    format(value),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+        }
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChoiceRow(
+    title: String,
+    desc: String?,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RowTitle(title, desc)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            options.forEach { option ->
+                FilterChip(
+                    selected = option == selected,
+                    onClick = { onSelect(option) },
+                    label = { Text(label(option)) }
+                )
             }
         }
     }
@@ -413,29 +372,36 @@ fun KeyConfigTextField(
 ) {
     val focusRequester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
-    Row {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clickable { focusRequester.requestFocus() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            modifier = modifier
-                .fillMaxWidth()
-                .weight(1f),
+            modifier = Modifier.weight(1f),
             text = title,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium
         )
-        OutlinedCard(border = BorderStroke(
-            1.dp,
-            color = if (hasFocus)   Color.Cyan else MaterialTheme.colorScheme.outline
-        ),
-            modifier = Modifier.clickable { focusRequester.requestFocus() }) {
-            Text(
-                modifier = Modifier
-                    .padding(vertical = 8.dp, horizontal = 16.dp)
-                    .focusRequester(focusRequester)
-                    .onKeyEvent { onKeyEvent(it) }
-                    .onFocusChanged { hasFocus = it.isFocused }
-                    .focusable(),
-                text = value,
-                style = TextStyle(color = LocalContentColor.current),
-            )
-        }
+        Text(
+            modifier = Modifier
+                .border(
+                    BorderStroke(
+                        if (hasFocus) 2.dp else 1.dp,
+                        if (hasFocus) Color.Cyan else MaterialTheme.colorScheme.outline
+                    ),
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(vertical = 8.dp, horizontal = 16.dp)
+                .focusRequester(focusRequester)
+                .onKeyEvent { onKeyEvent(it) }
+                .onFocusChanged { hasFocus = it.isFocused }
+                .focusable(),
+            text = if (hasFocus) "Press a key…" else value,
+            style = MaterialTheme.typography.labelLarge,
+            color = LocalContentColor.current
+        )
     }
 }

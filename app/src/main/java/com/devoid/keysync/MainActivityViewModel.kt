@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.hardware.input.InputManager
 import android.net.Uri
+import android.widget.Toast
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -16,8 +17,10 @@ import android.util.Log
 import android.view.InputDevice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.devoid.keysync.data.external.InputBackend
 import com.devoid.keysync.data.local.DataStoreManager
 import com.devoid.keysync.model.AppConfig
+import com.devoid.keysync.model.InputBackendType
 import com.devoid.keysync.model.DraggableItem
 import com.devoid.keysync.service.FloatingBubbleService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,11 +61,11 @@ class MainActivityViewModel @Inject constructor(
         Shizuku.addBinderReceivedListener {
             val binder = Shizuku.getBinder()
             binder?.let {
-                _shizukuState.value = UiState.ShizukuRunning(it)
+                if (!InputBackend.rootGranted) _shizukuState.value = UiState.ShizukuRunning(it)
             }
         }
         Shizuku.addBinderDeadListener {
-            _shizukuState.value = UiState.ShizukuNotRunning
+            if (!InputBackend.rootGranted) _shizukuState.value = UiState.ShizukuNotRunning
         }
         getShizukuBinder()
         getConnectedExternalDevices()
@@ -73,6 +76,10 @@ class MainActivityViewModel @Inject constructor(
     }
 
     fun saveKeyConfig(newAppConfig: AppConfig) {
+        when (newAppConfig.inputBackend) {
+            InputBackendType.ROOT -> if (!InputBackend.rootGranted) requestRoot()
+            else -> InputBackend.rootGranted = false
+        }
         val newFireKeyCode = newAppConfig.fireKeyCode
         val newShootingModeKeyCode = newAppConfig.shootingModeKeyCode
         if (newFireKeyCode != appConfig.value.fireKeyCode ||
@@ -225,6 +232,36 @@ class MainActivityViewModel @Inject constructor(
         return true
     }
 
+    fun requestRoot() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try {
+                val p = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
+                val o = p.inputStream.bufferedReader().readText()
+                p.waitFor()
+                o.contains("uid=0")
+            } catch (e: Exception) {
+                false
+            }
+            InputBackend.rootGranted = ok
+            if (ok) {
+                try {
+                    ProcessBuilder(
+                        "su", "-c",
+                        "appops set ${context.packageName} GET_USAGE_STATS allow"
+                    ).redirectErrorStream(true).start().waitFor()
+                } catch (_: Exception) {
+                }
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    context,
+                    if (ok) "Root access granted." else "Root access denied or unavailable.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     fun openGithub() {
         val url = "https://github.com/aka-munan/keysync"
         val i = Intent(Intent.ACTION_VIEW)
@@ -235,6 +272,7 @@ class MainActivityViewModel @Inject constructor(
 
     sealed interface UiState {
         data object ShizukuNotRunning : UiState
+        data object RootRunning : UiState
         data class ShizukuRunning(val binder: IBinder) : UiState
     }
 

@@ -15,6 +15,15 @@ data class AppConfig(
     val themePreference: ThemePreference = Default.themePreference,
     val cancellableTouchMode: TouchMode = Default.cancellableTouchMode,
     val normalBtnTouchMode: TouchMode = Default.normalBtnTouchMode,
+    val inputBackend: InputBackendType = Default.inputBackend,
+    val mouseSensitivity: Float = 1f,
+    val aimSensitivity: Float = 1f,
+    val zoneSensitivity: Float = 1f,
+    val aimYRatio: Float = 1f,
+    val invertAimY: Boolean = false,
+    val snapMode: SnapMode = SnapMode.NONE,
+    val wheelTapMs: Int = 60,
+    val autoCloseOverlay: Boolean = true,
 ) {
     companion object {
         val Default = AppConfig(
@@ -25,8 +34,15 @@ data class AppConfig(
             deleteDataOnRemove = false,
             themePreference = ThemePreference.SYSTEM_DYNAMIC,
             cancellableTouchMode = TouchMode.TAP,
-            normalBtnTouchMode = TouchMode.TAP
+            normalBtnTouchMode = TouchMode.TAP,
+            inputBackend = InputBackendType.NONE
         )
     }
 
 }
+
+@Serializable
+enum class InputBackendType { NONE, ROOT, SHIZUKU }
+
+@Serializable
+enum class SnapMode { NONE, SNAP_RETURN, SNAP_STAY }

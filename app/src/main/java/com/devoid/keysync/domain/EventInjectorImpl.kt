@@ -1,5 +1,7 @@
 package com.devoid.keysync.domain
 
+import androidx.core.animation.doOnCancel
+import kotlinx.coroutines.cancel
 import android.view.InputEvent
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +24,13 @@ abstract class EventInjectorImpl(private val eventManager: EventManager = EventM
     private val taskQueue = Channel<suspend ()->Unit>()
     abstract fun inject(event: InputEvent)
 
+    /** Stops the task queue and cancels the scope so the injector can be garbage collected. */
+    open fun close() {
+        runCatching { animators.values.toList().forEach { it.cancel() }; animators.clear() }
+        taskQueue.close()
+        scope.cancel()
+    }
+
     init {
         scope.launch {
             for (task in taskQueue){
@@ -35,14 +44,15 @@ abstract class EventInjectorImpl(private val eventManager: EventManager = EventM
             it.cancel()
             animators.remove(pointerID)
         }
+        var cancelled = false
         val animator = ObjectRandomAnimator()
         animator.init(o1, o2, duration = 80)
+        animator.doOnCancel { cancelled = true }
         animator.addUpdateListener { animation ->
             val offset = animation.animatedValue as Offset
             scope.launch {
                 taskQueue.send {
-                    if (!animator.isRunning)
-                        return@send
+                    if (cancelled) return@send
                     eventManager.updatePointer(pointerID, offset.x, offset.y)
                     val event = eventManager.createMotionEvent(MotionEvent.ACTION_MOVE)
                     event?.let {

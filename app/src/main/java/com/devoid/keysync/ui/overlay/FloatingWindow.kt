@@ -4,11 +4,20 @@ import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
-import androidx.compose.foundation.Image
+import com.devoid.keysync.util.keyCodeToString
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +25,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
@@ -44,9 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,7 +61,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionOnScreen
@@ -66,9 +69,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -197,6 +198,43 @@ fun ItemsContainer(
                 }
                 return@forEach
             }
+            val zoneOn = remember(item.id) { mutableStateOf((item as? DraggableItem.VariableKey)?.zone ?: false) }
+            val zoneR = remember(item.id) { mutableFloatStateOf((item as? DraggableItem.VariableKey)?.zoneRadius ?: 150f) }
+            if (item is DraggableItem.VariableKey && zoneOn.value) {
+                val dens = androidx.compose.ui.platform.LocalDensity.current
+                val r = zoneR.floatValue
+                val cx = position.x + item.size / 2f
+                val cy = position.y + item.size / 2f
+                val ringColor = MaterialTheme.colorScheme.tertiary
+                Box(
+                    Modifier
+                        .offset { IntOffset((cx - r).roundToInt(), (cy - r).roundToInt()) }
+                        .size(with(dens) { (2 * r).toDp() })
+                ) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        drawCircle(ringColor.copy(alpha = 0.15f))
+                        drawCircle(ringColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f))
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(ringColor)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, _ ->
+                                    change.consume()
+                                    val hs = 28.dp.toPx()
+                                    val vx = zoneR.floatValue - hs + change.position.x
+                                    val vy = change.position.y - hs / 2f
+                                    val nr = kotlin.math.hypot(vx, vy).coerceIn(40f, 800f)
+                                    zoneR.floatValue = nr
+                                    item.zoneRadius = nr
+                                }
+                            }
+                    )
+                }
+            }
             DraggableItem(
                 scale = scale,
                 id = item.id,
@@ -213,9 +251,7 @@ fun ItemsContainer(
                         var keyCode by remember(item.id) { mutableStateOf(item.keyCode) }
                         val text by remember(item.id) {
                             derivedStateOf {
-                                keyCode?.let {
-                                    KeyEvent.keyCodeToString(it).replace("KEYCODE_", "")
-                                } ?: "?"
+                                keyCode?.keyCodeToString() ?: "?"
                             }
                         }
                         LaunchedEffect(Unit) {
@@ -223,12 +259,31 @@ fun ItemsContainer(
                         }
 
                         var dragAim by remember(item.id) { mutableStateOf(item.dragAim) }
+                        var startAtCursor by remember(item.id) { mutableStateOf(item.startAtCursor) }
+                        var keySnap by remember(item.id) { mutableStateOf(item.snap) }
                         KeyCircular(
                             value = text,
                             dragAim = dragAim,
                             onToggleDragAim = {
                                 dragAim = !dragAim
                                 item.dragAim = dragAim
+                            },
+                            zone = zoneOn.value,
+                            gearDx = if (zoneOn.value) (-(zoneR.floatValue * 0.7071f + 26f) / scale.coerceAtLeast(0.3f) / androidx.compose.ui.platform.LocalDensity.current.density).dp else (-24).dp,
+                            gearDy = if (zoneOn.value) (-(zoneR.floatValue * 0.7071f + 26f) / scale.coerceAtLeast(0.3f) / androidx.compose.ui.platform.LocalDensity.current.density).dp else (-24).dp,
+                            onToggleZone = {
+                                zoneOn.value = !zoneOn.value
+                                item.zone = zoneOn.value
+                            },
+                            startAtCursor = startAtCursor,
+                            onToggleStartAtCursor = {
+                                startAtCursor = !startAtCursor
+                                item.startAtCursor = startAtCursor
+                            },
+                            snap = keySnap,
+                            onSnapChange = {
+                                keySnap = it
+                                item.snap = it
                             },
                             onRemove = {
                                 onRemove(item.id)
@@ -239,6 +294,13 @@ fun ItemsContainer(
                                 .onSizeChanged {
                                     item.size = it.width
                                 }
+                                .captureMouseKey(
+                                    isFocused = { hasFocus },
+                                    onCaptured = { code ->
+                                        item.keyCode = code
+                                        keyCode = code
+                                    }
+                                )
                                 .onKeyEvent { keyEvent ->
                                     val nativeKeyCode = keyEvent.key.nativeKeyCode
                                     if (nativeKeyCode >= KeyEvent.KEYCODE_DPAD_UP && nativeKeyCode <= KeyEvent.KEYCODE_DPAD_CENTER)

@@ -34,6 +34,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.devoid.keysync.MainActivityViewModel.UiState
+import android.app.AppOpsManager
+import com.devoid.keysync.data.external.InputBackend
+import com.devoid.keysync.model.InputBackendType
 import com.devoid.keysync.model.ThemePreference
 import com.devoid.keysync.service.FloatingBubbleService
 import com.devoid.keysync.ui.AboutScreen
@@ -175,6 +178,31 @@ class MainActivity : ComponentActivity() {
         return isGranted
     }
 
+    private fun hasUsageAccess(): Boolean {
+        val appOps = getSystemService(AppOpsManager::class.java)
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            android.os.Process.myUid(),
+            packageName
+        )
+        return if (mode == AppOpsManager.MODE_DEFAULT)
+            checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED
+        else mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    private fun promptUsageAccess(scope: CoroutineScope, snackbarHostState: SnackbarHostState) {
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "Usage access is needed so the overlay closes when you leave the game.",
+                actionLabel = "Grant",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+        }
+    }
+
     private fun checkOverlayPermission(): Boolean {
         return Settings.canDrawOverlays(this)
     }
@@ -184,12 +212,64 @@ class MainActivity : ComponentActivity() {
         scope: CoroutineScope,
         snackbarHostState: SnackbarHostState
     ): Boolean {
+        if (uiState != UiState.RootRunning) {
+            when (viewModel.appConfig.value.inputBackend) {
+                InputBackendType.NONE -> {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Choose Root or Shizuku in Settings first.")
+                    }
+                    return false
+                }
+
+                InputBackendType.ROOT -> {
+                    if (!InputBackend.rootGranted) {
+                        viewModel.requestRoot()
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Requesting root access. Tap the game again once granted.")
+                        }
+                        return false
+                    }
+                    return checkUiState(UiState.RootRunning, scope, snackbarHostState)
+                }
+
+                InputBackendType.SHIZUKU -> {
+                    InputBackend.rootGranted = false
+                    if (uiState is UiState.ShizukuRunning && !hasUsageAccess()) {
+                        promptUsageAccess(scope, snackbarHostState)
+                        return false
+                    }
+                }
+            }
+        }
         when (uiState) {
             UiState.ShizukuNotRunning -> {
                 scope.launch {
                     snackbarHostState.showSnackbar("Please start Shizuku Service first.")
                 }
                 return false
+            }
+
+            UiState.RootRunning -> {
+                if (!checkOverlayPermission()) {
+                    scope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Please grant permissions in settings!",
+                            actionLabel = "Settings",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            val settingIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                            settingIntent.setData(Uri.fromParts("package", packageName, null))
+                            startActivity(settingIntent)
+                        }
+                    }
+                    return false
+                }
+                if (!hasUsageAccess()) {
+                    promptUsageAccess(scope, snackbarHostState)
+                    return false
+                }
+                return true
             }
 
             is UiState.ShizukuRunning -> {

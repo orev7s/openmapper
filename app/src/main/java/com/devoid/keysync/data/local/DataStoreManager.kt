@@ -16,6 +16,8 @@ import javax.inject.Inject
 val Context.datastore by preferencesDataStore("app_configurations")
 
 class DataStoreManager @Inject constructor(private val context: Context) {
+    private val jsonFormat = Json { ignoreUnknownKeys = true }
+
 
     companion object {
         fun getButtonsConfigKey(packageName: String): Preferences.Key<String> =
@@ -38,7 +40,7 @@ class DataStoreManager @Inject constructor(private val context: Context) {
     }
 
     suspend fun save(key: Preferences.Key<String>, value: List<DraggableItem>) {
-        val json = Json.encodeToString(value)
+        val json = jsonFormat.encodeToString(value)
         context.datastore.edit { pref ->
             pref[key] = json
         }
@@ -47,12 +49,12 @@ class DataStoreManager @Inject constructor(private val context: Context) {
     fun getButtons(key: Preferences.Key<String>): Flow<List<DraggableItem>> {
         return context.datastore.data.map { pref ->
             val json = pref[key] ?: return@map emptyList()
-            Json.decodeFromString(json)
+            jsonFormat.decodeFromString(json)
         }
     }
 
     suspend fun saveList(key: Preferences.Key<String>, value: List<String>) {
-        val json = Json.encodeToString(value)
+        val json = jsonFormat.encodeToString(value)
         context.datastore.edit { pref ->
             pref[key] = json
         }
@@ -61,12 +63,12 @@ class DataStoreManager @Inject constructor(private val context: Context) {
     fun getList(key: Preferences.Key<String>): Flow<List<String>> {
         return context.datastore.data.map { pref ->
             val json = pref[key] ?: return@map emptyList()
-            Json.decodeFromString(json)
+            jsonFormat.decodeFromString(json)
         }
     }
 
     suspend fun save(key: Preferences.Key<String>, value: AppConfig) {
-        val json = Json.encodeToString(value)
+        val json = jsonFormat.encodeToString(value)
         context.datastore.edit { pref ->
             pref[key] = json
         }
@@ -75,7 +77,7 @@ class DataStoreManager @Inject constructor(private val context: Context) {
     fun getKeyConfig(key: Preferences.Key<String>): Flow<AppConfig> {
         return context.datastore.data.map { pref ->
             val json = pref[key] ?: return@map AppConfig.Default
-            Json.decodeFromString(json)
+            jsonFormat.decodeFromString(json)
         }
     }
 

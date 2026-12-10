@@ -1,5 +1,19 @@
 package com.devoid.keysync.ui.overlay
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.Popup
+import com.devoid.keysync.model.SnapMode
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -264,36 +278,126 @@ fun KeyCircular(
     onRemove: () -> Unit,
     dragAim: Boolean = false,
     onToggleDragAim: (() -> Unit)? = null,
+    zone: Boolean = false,
+    onToggleZone: (() -> Unit)? = null,
+    startAtCursor: Boolean = true,
+    onToggleStartAtCursor: (() -> Unit)? = null,
+    snap: SnapMode? = null,
+    onSnapChange: ((SnapMode?) -> Unit)? = null,
+    gearDx: Dp = (-24).dp,
+    gearDy: Dp = (-24).dp,
 ) {
-    Box(modifier = modifier.padding(8.dp)) {
-        CircularTextField(value = value, borderColor, onClick = onClick)
-        if (onToggleDragAim != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(0.dp, 34.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (dragAim) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
-                    )
-                    .clickable(onClick = onToggleDragAim)
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    "AIM",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        color = if (dragAim) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurface
-                    )
-                )
+    val menuOpen = remember { mutableStateOf(false) }
+    val menuPositionProvider = remember {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize
+            ): IntOffset {
+                val below = anchorBounds.bottom + popupContentSize.height <= windowSize.height
+                val y = if (below) anchorBounds.bottom else anchorBounds.top - popupContentSize.height
+                val x = anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                return IntOffset(x, y.coerceAtLeast(0))
             }
         }
-        RemoveButton(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(24.dp, -24.dp), onClick = onRemove
+    }
+    Column {
+        Box(modifier = modifier.padding(8.dp)) {
+            CircularTextField(value = value, borderColor, onClick = onClick)
+            if (onToggleDragAim != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(gearDx, gearDy)
+                        .clip(CircleShape)
+                        .background(
+                            if (menuOpen.value) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)
+                        )
+                        .clickable { menuOpen.value = !menuOpen.value }
+                        .padding(5.dp)
+                ) {
+                    Text(
+                        "\u2699",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = if (menuOpen.value) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurface
+                        )
+                    )
+                }
+            }
+            RemoveButton(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(24.dp, -24.dp), onClick = onRemove
+            )
+        }
+        if (menuOpen.value && onToggleDragAim != null) {
+            Popup(popupPositionProvider = menuPositionProvider) {
+            Column(
+                modifier = Modifier
+                    .width(200.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.93f))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                KeyOptionRow("Aim (drag)", dragAim, onToggleDragAim)
+                if (onToggleZone != null) KeyOptionRow("Zone (wall)", zone, onToggleZone)
+                if (onToggleStartAtCursor != null) KeyOptionRow("Start at cursor", startAtCursor, onToggleStartAtCursor)
+                if (onSnapChange != null) {
+                    Text(
+                        "Cursor snap",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf<Pair<SnapMode?, String>>(
+                            null to "Auto",
+                            SnapMode.NONE to "Off",
+                            SnapMode.SNAP_RETURN to "Back",
+                            SnapMode.SNAP_STAY to "Stay"
+                        ).forEach { (opt, label) ->
+                            Text(
+                                label,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (snap == opt) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant
+                                    )
+                                    .clickable { onSnapChange(opt) }
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (snap == opt) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeyOptionRow(label: String, checked: Boolean, onChange: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onChange),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
+        Switch(checked = checked, onCheckedChange = { onChange() }, modifier = Modifier.scale(0.7f))
     }
 }
 

@@ -1,6 +1,9 @@
 package com.devoid.keysync.domain
 
+import com.devoid.keysync.model.SnapMode
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
@@ -451,6 +454,8 @@ const val KEYCODE_WASD = 1 shl 5//custom keycode for key groups
 const val KEYCODE_LMC = 1 shl 6//mouse left click
 const val KEYCODE_RMC = 1 shl 7//mouse right click
 const val KEYCODE_MMC = 1 shl 8//mouse middle click
+const val KEYCODE_WHEEL_UP = 1 shl 9//mouse wheel up
+const val KEYCODE_WHEEL_DOWN = 1 shl 10//mouse wheel down
 
 
 private fun keyToWasdMask(keyCode: Int): Int = when (keyCode) {
@@ -471,7 +476,7 @@ class EventHandler(
 
     private val pressed = BooleanArray(338)
     private val cancelToggle = BooleanArray(338)
-    private val pointerIds = IntArray(512) { -1 }
+    private val pointerIds = IntArray(2048) { -1 }
 
     private var wasdMask = 0
     private var lastWasdMask = 0
@@ -495,6 +500,69 @@ class EventHandler(
     private var cancelableTouchHandler: MultiModeTouchHandler = MixedModeTouchHandler(eventInjector)
     private var normalTouchHandler: MultiModeTouchHandler = MixedModeTouchHandler(eventInjector)
 
+
+    /** Called when a drag-aim key is pressed (first one): cursor should jump to the button centre. */
+    var onDragAimStart: ((Offset, SnapMode?) -> Unit)? = null
+
+    /** Called when the last drag-aim key is released: cursor should return to where it was. */
+    var onDragAimEnd: (() -> Unit)? = null
+    val isDragAiming: Boolean get() = dragAimPointers.isNotEmpty()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val wheelActive = HashSet<Int>()
+    private val zoneRadius = HashMap<Int, Float>()
+    private val zoneCur = HashMap<Int, Offset>()
+
+    private fun startDragAim(pointerId: Int, map: KeyMap) {
+        val end = map.end ?: map.position
+        val center = Offset((map.position.x + end.x) / 2f, (map.position.y + end.y) / 2f)
+        // start the touch at the point of the button closest to the cursor, not its centre,
+        // so the cursor only has to move as little as possible
+        val start = if (map.startAtCursor) Offset(
+            mousePointerPosition.x.coerceIn(minOf(map.position.x, end.x), maxOf(map.position.x, end.x)),
+            mousePointerPosition.y.coerceIn(minOf(map.position.y, end.y), maxOf(map.position.y, end.y))
+        ) else center
+        val wasAiming = dragAimPointers.isNotEmpty()
+        eventInjector.injectPointer(pointerId, start)
+        dragAimPointers.add(pointerId)
+        if (map.zone) {
+            zoneRadius[pointerId] = map.zoneRadius
+            zoneCur[pointerId] = Offset.Zero
+        } else {
+            zoneRadius.remove(pointerId)
+            zoneCur.remove(pointerId)
+        }
+        if (!wasAiming) onDragAimStart?.invoke(start, map.snap)
+    }
+
+    private fun stopDragAim(pointerId: Int) {
+        val removed = dragAimPointers.remove(pointerId)
+        zoneRadius.remove(pointerId)
+        zoneCur.remove(pointerId)
+        eventInjector.releasePointer(pointerId)
+        if (removed && dragAimPointers.isEmpty()) onDragAimEnd?.invoke()
+    }
+
+    /** Mouse wheel bound to a key: a short tap at the button. */
+    fun handleScroll(up: Boolean): Boolean {
+        val keyCode = if (up) KEYCODE_WHEEL_UP else KEYCODE_WHEEL_DOWN
+        val pointerId = pointerIds[keyCode]
+        if (pointerId == -1) return false
+        val map = keyMap[keyCode] ?: return false
+        if (!wheelActive.add(pointerId)) return true
+        val end = map.end ?: map.position
+        eventInjector.injectPointer(
+            pointerId,
+            Offset((map.position.x + end.x) / 2f, (map.position.y + end.y) / 2f)
+        )
+        mainHandler.postDelayed({
+            eventInjector.releasePointer(pointerId)
+            wheelActive.remove(pointerId)
+        }, appConfig.wheelTapMs.toLong())
+        return true
+    }
+
+    val hasActiveInput: Boolean get() = wasdMask != 0 || dragAimPointers.isNotEmpty()
 
     private fun keyId(keyCode: Int): Int =
         keyIdMap.getOrPut(keyCode) { nextKeyId++ }
@@ -596,9 +664,8 @@ class EventHandler(
 
     private fun handleKeyDown(keyCode: Int, pointerId: Int) {
         keyMap[keyCode]?.let {
-            if (it.dragAim && it.type != KeymapType.CANCELABLE) {
-                eventInjector.injectPointer(pointerId, it.position, it.end!!)
-                dragAimPointers.add(pointerId)
+            if ((it.dragAim || it.zone) && it.type != KeymapType.CANCELABLE) {
+                startDragAim(pointerId, it)
                 return
             }
             if (keyCode == appConfig.shootingModeKeyCode) {
@@ -630,9 +697,8 @@ class EventHandler(
 //        val cancelKey = keyCode or KEYCODE_CANCEL
         val id = keyId(keyCode)
         keyMap[keyCode]?.let {
-            if (it.dragAim && it.type != KeymapType.CANCELABLE) {
-                dragAimPointers.remove(pointerId)
-                eventInjector.releasePointer(pointerId)
+            if ((it.dragAim || it.zone) && it.type != KeymapType.CANCELABLE) {
+                stopDragAim(pointerId)
                 return
             }
             if (it.type == KeymapType.CANCELABLE){
@@ -671,6 +737,13 @@ class EventHandler(
         val pointerId = pointerIds[keyCode]
         if (pointerId == -1) return false
 
+        keyMap[keyCode]?.let { km ->
+            if ((km.dragAim || km.zone) && km.type != KeymapType.CANCELABLE) {
+                if (pressed) startDragAim(pointerId, km) else stopDragAim(pointerId)
+                return true
+            }
+        }
+
         if (!shootingMode) {
             simulateNativeClick(pointerId = pointerId, pressed = pressed)
             return true
@@ -685,18 +758,33 @@ class EventHandler(
         return true
     }
 
-    fun handlePointerMove(position: Offset): Boolean {
+    fun handlePointerMove(position: Offset, aimDelta: Offset = position): Boolean {
         if (dragAimPointers.isNotEmpty()) {
-            dragAimPointers.forEach { eventInjector.updatePointerPosition(it, position) }
+            dragAimPointers.toList().forEach { id ->
+                val r = zoneRadius[id]
+                if (r == null) {
+                    eventInjector.updatePointerPosition(id, aimDelta)
+                } else {
+                    val d = aimDelta * appConfig.zoneSensitivity
+                    val cur = zoneCur[id] ?: Offset.Zero
+                    var nxt = cur + d
+                    val len = nxt.getDistance()
+                    if (len > r) nxt = nxt * (r / len)
+                    val eff = nxt - cur
+                    zoneCur[id] = nxt
+                    if (eff != Offset.Zero) eventInjector.updatePointerPosition(id, eff)
+                }
+            }
             return true
         }
         val pointerId = if (shootingMode)
             pointerIds[appConfig.shootingModeKeyCode]
         else
             pointerIds[KEYCODE_LMC]
+        val delta = if (shootingMode) aimDelta else position
 
         pointerId.takeIf { it != -1 }?.let {
-            eventInjector.updatePointerPosition(it, position)
+            eventInjector.updatePointerPosition(it, delta)
             return true
         }
         return false
@@ -783,7 +871,7 @@ class EventHandler(
                         position + Offset(x = item.size - shrinkSize, y = item.size - shrinkSize)
                     position = Offset(position.x + shrinkSize, position.y + shrinkSize)
 
-                    keyMap[k] = KeyMap(position = position, end = end, dragAim = item.dragAim)
+                    keyMap[k] = KeyMap(position = position, end = end, dragAim = item.dragAim, zone = item.zone, zoneRadius = item.zoneRadius, startAtCursor = item.startAtCursor, snap = item.snap)
                     alloc(k)
                 }
 
@@ -842,7 +930,12 @@ class EventHandler(
     fun clear() {
         eventInjector.clear()
         pressed.fill(false)
-        dragAimPointers.clear()
+        zoneRadius.clear()
+        zoneCur.clear()
+        if (dragAimPointers.isNotEmpty()) {
+            dragAimPointers.clear()
+            onDragAimEnd?.invoke()
+        }
         wasdMask = 0
         shootingMode = false
     }
