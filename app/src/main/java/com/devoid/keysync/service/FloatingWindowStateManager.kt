@@ -103,7 +103,7 @@ class FloatingWindowStateManager @Inject constructor(
                 buttonConfigKey?.let {
                     dataStoreManager.save(DataStoreManager.OVERLAY_OPACITY,overlayOpacity.value)
                     dataStoreManager.save(DataStoreManager.POINTER_SENSITIVITY,pointerSensitivity.value)
-                    dataStoreManager.save(it,containerItems.value)
+                    dataStoreManager.saveWithHistory(it, it.name.removePrefix("buttons_config_"), containerItems.value)
                 }
                 _appConfig.value = dataStoreManager.getKeyConfig(DataStoreManager.KEYS_CONFIG).first()
                 eventHandler.appConfig = _appConfig.value

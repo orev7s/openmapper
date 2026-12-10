@@ -216,6 +216,7 @@ fun MainScreen(
     viewModel: MainActivityViewModel,
     snackbarHostState: SnackbarHostState,
     onNavigateToSettings:()->Unit,
+    onNavigateToLayouts:()->Unit = {},
     onPackageIconClick:(String)->Unit
 ) {
     val selectedPackages = remember { mutableStateMapOf<Int, Boolean>() }
@@ -332,6 +333,7 @@ fun MainScreen(
                         .fillMaxWidth()
                         .weight(1f)
                 )
+                androidx.compose.material3.TextButton(onClick = onNavigateToLayouts) { Text("Layouts") }
                 IconButton(onClick = onNavigateToSettings) {
                     Icon(
                         Icons.Rounded.Settings,

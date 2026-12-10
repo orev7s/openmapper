@@ -132,6 +132,47 @@ class MainActivityViewModel @Inject constructor(
         }
     }
 
+    private val layoutJson = kotlinx.serialization.json.Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    fun layoutHistory(packageName: String) = dataStoreManager.getHistory(packageName)
+
+    fun restoreLayout(packageName: String, snapshot: com.devoid.keysync.model.LayoutSnapshot) {
+        viewModelScope.launch {
+            dataStoreManager.saveWithHistory(
+                DataStoreManager.getButtonsConfigKey(packageName), packageName, snapshot.items, "Restored"
+            )
+        }
+    }
+
+    fun deleteLayoutSnapshot(packageName: String, id: Long) {
+        viewModelScope.launch { dataStoreManager.deleteSnapshot(packageName, id) }
+    }
+
+    fun exportLayoutJson(packageName: String, items: List<com.devoid.keysync.model.DraggableItem>): String =
+        layoutJson.encodeToString(
+            com.devoid.keysync.model.LayoutExport(
+                com.devoid.keysync.model.LayoutExport.FORMAT, 1, packageName, items
+            )
+        )
+
+    /** Returns the package the layout was imported into, or null if the file is not a valid layout. */
+    suspend fun importLayoutJson(text: String): String? {
+        val export = runCatching {
+            layoutJson.decodeFromString<com.devoid.keysync.model.LayoutExport>(text)
+        }.getOrNull() ?: return null
+        if (export.format != com.devoid.keysync.model.LayoutExport.FORMAT) return null
+        if (!Regex("^[A-Za-z0-9_.]{1,200}$").matches(export.packageName)) return null
+        dataStoreManager.saveWithHistory(
+            DataStoreManager.getButtonsConfigKey(export.packageName), export.packageName, export.items, "Imported"
+        )
+        addPackage(export.packageName)
+        return export.packageName
+    }
+
     fun getInstalledPackages(): List<PackageInfo> {
         return context.packageManager.getInstalledPackages(PackageManager.GET_META_DATA)
             .filter { it.applicationInfo!!.flags and ApplicationInfo.FLAG_SYSTEM == 0 }

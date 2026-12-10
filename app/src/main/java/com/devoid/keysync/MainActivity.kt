@@ -40,6 +40,7 @@ import com.devoid.keysync.model.InputBackendType
 import com.devoid.keysync.model.ThemePreference
 import com.devoid.keysync.service.FloatingBubbleService
 import com.devoid.keysync.ui.AboutScreen
+import com.devoid.keysync.ui.LayoutHistoryScreen
 import com.devoid.keysync.ui.MainScreen
 import com.devoid.keysync.ui.SettingsScreen
 import com.devoid.keysync.ui.theme.OpenMapperTheme
@@ -113,6 +114,9 @@ class MainActivity : ComponentActivity() {
                             appName = getString(R.string.app_name),
                             onNavigateToSettings = {
                                 navController.navigate(route = SettingsScreen)
+                            },
+                            onNavigateToLayouts = {
+                                navController.navigate(route = LayoutsScreen)
                             }
                         ) { packageName ->
                             if (checkUiState(
@@ -141,6 +145,12 @@ class MainActivity : ComponentActivity() {
                                 ).show()
                                 navController.navigate(route = MainScreen)
                             })
+                    }
+                    composable<LayoutsScreen> {
+                        LayoutHistoryScreen(
+                            viewModel = viewModel,
+                            onNavigateBack = navController::popBackStack
+                        )
                     }
                     composable<AboutScreen> {
                         AboutScreen(
@@ -335,3 +345,6 @@ object SettingsScreen
 
 @Serializable
 object AboutScreen
+
+@Serializable
+object LayoutsScreen

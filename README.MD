@@ -14,6 +14,8 @@
 - Floating overlay editor: place, drag and resize key bindings over any game
 - WASD joystick, mouse-look/shooting mode and per-key drag-to-aim
 - Input injection through **Shizuku** or **root**
+- Layout history: every saved version of an app layout is kept (last 50) with one-tap restore
+- Import and export layouts as JSON files
 - Dark green/black theme
 
 ## Install (alpha)

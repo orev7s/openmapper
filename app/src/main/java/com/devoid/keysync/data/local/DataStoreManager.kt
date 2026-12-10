@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.devoid.keysync.model.AppConfig
 import com.devoid.keysync.model.DraggableItem
+import com.devoid.keysync.model.LayoutSnapshot
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -27,6 +28,9 @@ class DataStoreManager @Inject constructor(private val context: Context) {
         val POINTER_SENSITIVITY = floatPreferencesKey("pointer_sensitivity")
         val OVERLAY_OPACITY = floatPreferencesKey("overlay_opacity")
         val KEYS_CONFIG = stringPreferencesKey("keys_config")
+        const val MAX_HISTORY = 50
+        fun getHistoryKey(packageName: String): Preferences.Key<String> =
+            stringPreferencesKey("layout_history_$packageName")
     }
     
     fun getButtonsConfigKeys(): Flow<List<Preferences.Key<String>>> {
@@ -36,6 +40,45 @@ class DataStoreManager @Inject constructor(private val context: Context) {
     suspend fun remove(key: Preferences.Key<String>) {
         context.datastore.edit { pref ->
             pref.remove(key)
+        }
+    }
+
+    private fun readHistory(json: String?): List<LayoutSnapshot> =
+        json?.let { runCatching { jsonFormat.decodeFromString<List<LayoutSnapshot>>(it) }.getOrNull() } ?: emptyList()
+
+    fun getHistory(packageName: String): Flow<List<LayoutSnapshot>> =
+        context.datastore.data.map { readHistory(it[getHistoryKey(packageName)]) }
+
+    /** Saves the layout and keeps every distinct version (newest first) in the app's history. */
+    suspend fun saveWithHistory(
+        key: Preferences.Key<String>,
+        packageName: String,
+        items: List<DraggableItem>,
+        label: String = "Saved"
+    ) {
+        val historyKey = getHistoryKey(packageName)
+        context.datastore.edit { pref ->
+            var list = readHistory(pref[historyKey])
+            var changed = false
+            val now = System.currentTimeMillis()
+            val previous = pref[key]?.let { runCatching { jsonFormat.decodeFromString<List<DraggableItem>>(it) }.getOrNull() }
+            if (list.isEmpty() && !previous.isNullOrEmpty() && previous != items) {
+                list = listOf(LayoutSnapshot(now - 1, "Before history started", previous))
+                changed = true
+            }
+            if (!(list.isEmpty() && items.isEmpty()) && list.firstOrNull()?.items != items) {
+                list = (listOf(LayoutSnapshot(now, label, items)) + list).take(MAX_HISTORY)
+                changed = true
+            }
+            if (changed) pref[historyKey] = jsonFormat.encodeToString(list)
+            pref[key] = jsonFormat.encodeToString(items)
+        }
+    }
+
+    suspend fun deleteSnapshot(packageName: String, id: Long) {
+        val historyKey = getHistoryKey(packageName)
+        context.datastore.edit { pref ->
+            pref[historyKey] = jsonFormat.encodeToString(readHistory(pref[historyKey]).filter { it.id != id })
         }
     }
 
