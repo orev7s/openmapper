@@ -601,7 +601,7 @@ class EventHandler(
         val pointerIdKey = if (wasdBit != 0) KEYCODE_WASD else event.keyCode
 
         val pointerId = pointerIds[pointerIdKey]
-        if (pointerId == -1) return false
+        if (pointerId == -1 || event.keyCode !in pressed.indices) return false
 
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
@@ -621,9 +621,7 @@ class EventHandler(
                 pressed[event.keyCode] = false
 
                 if (wasdBit != 0) {
-                    Log.i("EventHandler", "release wasdMask before: $wasdMask")
                     wasdMask = wasdMask and wasdBit.inv()
-                    Log.i("EventHandler", "release wasdMask after: $wasdMask")
                     handleWasd(pointerId)
                 } else {
                     handleKeyUp(event.keyCode, pointerId)
@@ -822,6 +820,8 @@ class EventHandler(
     /* ---------- mapping ---------- */
 
     fun updateKeyMapping(items: List<DraggableItem>) {
+        // Release anything still held: ids are reallocated below, so old touches would leak.
+        if (hasActiveInput || pressed.any { it }) clear()
         keyMap.clear()
         pointerIds.fill(-1)
         var nextPointer = 0
@@ -937,6 +937,9 @@ class EventHandler(
             onDragAimEnd?.invoke()
         }
         wasdMask = 0
-        shootingMode = false
+        lastWasdMask = 0
+        wheelActive.clear()
+        cancelToggle.fill(false)
+        setShootingMode(false)
     }
 }

@@ -99,7 +99,7 @@ fun FloatingBubble(
         if (expanded) {
             Image(
                 imageVector = Icons.Rounded.Done,
-                contentDescription = "",
+                contentDescription = "Confirm layout",
                 modifier = modifier
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
@@ -108,7 +108,7 @@ fun FloatingBubble(
         } else {
             Image(
                 painter = painterResource(R.drawable.logo_raw),
-                contentDescription = "",
+                contentDescription = "Open overlay menu",
                 modifier = modifier
                     .clip(CircleShape)
                     .background(Color.Black)
@@ -415,7 +415,7 @@ fun DraggableItem(
             )
         }
         .scale(scale)
-        .pointerInput(id) {
+        .pointerInput(id, scale) {
             detectDragGestures(onDragEnd = {
             }) { change, dragAmount ->
                 change.consume()

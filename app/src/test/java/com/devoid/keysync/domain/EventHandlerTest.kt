@@ -255,7 +255,7 @@ class EventHandlerTest {
         h.clear()
         assertEquals(1, ended)
         assertFalse(h.hasActiveInput)
-        assertFalse(h.shootingModeFlow.value && false)
+        assertFalse(h.shootingModeFlow.value)
         assertTrue(inj.active.isEmpty())
     }
     @Test fun unmappedKey_isNotConsumed() {

@@ -295,9 +295,9 @@ class FloatingBubbleService : Service() {
         monitorJob?.cancel()
         monitorJob = scope.launch(Dispatchers.Default) {
             val usm = getSystemService(UsageStatsManager::class.java) ?: return@launch
-            var lastQuery = System.currentTimeMillis() - 10 * 60_000
+            var lastQuery = System.currentTimeMillis() - 15_000
             var current: String? = null
-            var seen = false
+            var seen = true // overlay is launched from the game, so treat it as already seen; avoids stale-event false positives
             var away = 0
             while (isActive) {
                 delay(1500)

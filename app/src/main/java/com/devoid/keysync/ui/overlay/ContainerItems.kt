@@ -335,7 +335,11 @@ fun KeyCircular(
             )
         }
         if (menuOpen.value && onToggleDragAim != null) {
-            Popup(popupPositionProvider = menuPositionProvider) {
+            Popup(
+                popupPositionProvider = menuPositionProvider,
+                onDismissRequest = { menuOpen.value = false },
+                properties = androidx.compose.ui.window.PopupProperties(dismissOnClickOutside = true)
+            ) {
             Column(
                 modifier = Modifier
                     .width(200.dp)

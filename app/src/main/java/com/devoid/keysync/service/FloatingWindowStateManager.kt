@@ -141,7 +141,7 @@ class FloatingWindowStateManager @Inject constructor(
 
     fun addNewItem(itemType: DraggableItemType) {
         val itemID = containerItems.value.sumOf { it.id } + 1
-        val offset = Offset(0f,200f)
+        val offset = Offset(0f, 200f + 90f * (containerItems.value.size % 6))
         val item = when (itemType) {
             DraggableItemType.KEY -> {
                 DraggableItem.VariableKey(itemID, position = offset, size = 0)

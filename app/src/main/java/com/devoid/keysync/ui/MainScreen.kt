@@ -185,7 +185,7 @@ fun PackagesLayout(
                     viewModel.getPackageIcon(packageName)
                 }
             }
-            val appName = viewModel.getPackageLabel(packageName)
+            val appName = androidx.compose.runtime.remember(packageName) { viewModel.getPackageLabel(packageName) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 SelectableAppIcon(
                     modifier = Modifier.size(60.dp),
