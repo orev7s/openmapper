@@ -99,7 +99,7 @@ fun SettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            SettingsSection("Input method", "Choose how KeySync sends touches. Nothing is detected automatically.") {
+            SettingsSection("Input method", "Choose how OpenMapper sends touches. Nothing is detected automatically.") {
                 ChoiceRow(
                     title = "Backend",
                     desc = "Root needs su access. Shizuku must be running.",

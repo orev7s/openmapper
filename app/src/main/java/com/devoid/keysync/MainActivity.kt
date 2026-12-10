@@ -42,7 +42,7 @@ import com.devoid.keysync.service.FloatingBubbleService
 import com.devoid.keysync.ui.AboutScreen
 import com.devoid.keysync.ui.MainScreen
 import com.devoid.keysync.ui.SettingsScreen
-import com.devoid.keysync.ui.theme.KeySyncTheme
+import com.devoid.keysync.ui.theme.OpenMapperTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
             val appConfig by viewModel.appConfig.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
             val navController = rememberNavController()
-            KeySyncTheme(
+            OpenMapperTheme(
                 darkTheme = when (appConfig.themePreference) {
                     ThemePreference.LIGHT -> false
                     ThemePreference.DARK -> true

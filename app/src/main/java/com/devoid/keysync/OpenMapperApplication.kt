@@ -11,7 +11,7 @@ import coil3.size.Precision
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
-class KeySyncApplication : Application(), SingletonImageLoader.Factory {
+class OpenMapperApplication : Application(), SingletonImageLoader.Factory {
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base);

@@ -15,10 +15,10 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:name=".KeySyncApplication"
+        android:name=".OpenMapperApplication"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.KeySync.Splash"
+        android:theme="@style/Theme.OpenMapper.Splash"
         tools:targetApi="31">
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

@@ -116,12 +116,12 @@ fun AboutScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Text(
-                        "Reach Me",
+                        "Credits",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        "akamunan@yahoo.com",
+                        "Fork of aka-munan/keysync (Apache-2.0)",
                         modifier = Modifier
                             .clickable { }
                             .padding(top = 8.dp),

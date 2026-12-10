@@ -263,7 +263,7 @@ class MainActivityViewModel @Inject constructor(
     }
 
     fun openGithub() {
-        val url = "https://github.com/aka-munan/keysync"
+        val url = "https://github.com/orev7s/openmapper"
         val i = Intent(Intent.ACTION_VIEW)
         i.setData(Uri.parse(url))
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

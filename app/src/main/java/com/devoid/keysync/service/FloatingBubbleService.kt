@@ -66,7 +66,7 @@ import com.devoid.keysync.ui.overlay.ItemsContainer
 import com.devoid.keysync.ui.overlay.MenuItems
 import com.devoid.keysync.ui.overlay.ServiceLifecycleOwner
 import com.devoid.keysync.ui.overlay.SettingsLayout
-import com.devoid.keysync.ui.theme.KeySyncTheme
+import com.devoid.keysync.ui.theme.OpenMapperTheme
 import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -104,7 +104,7 @@ class FloatingBubbleService : Service() {
         _isRunning.value = true
         val channel = NotificationChannel(
             "channel1",
-            "KeySync Overlay Service",
+            "OpenMapper Overlay Service",
             NotificationManager.IMPORTANCE_LOW
         )
         val launchedPackageName = intent?.getStringExtra(INTENT_EXTRA_PACAKAGE)
@@ -238,7 +238,7 @@ class FloatingBubbleService : Service() {
             FrameLayout.LayoutParams.MATCH_PARENT
         )
         composeView.setContent {
-            KeySyncTheme {
+            OpenMapperTheme {
                 val draggableItems by stateManager.get().containerItems.collectAsState()
                 val itemsContainerOpacity by stateManager.get().overlayOpacity.collectAsState()
                 val isBubbleExpanded by stateManager.get().isBubbleExpanded.collectAsState()

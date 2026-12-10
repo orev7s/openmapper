@@ -12,32 +12,29 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80 ,
-    surface = Color(0xFF0B0B15),
-    background = Color(0xFF0B0B15),
+    primary = MapperGreen,
+    onPrimary = MapperInk,
+    secondary = MapperGreenDark,
+    tertiary = MapperGreen,
+    surface = MapperSurface,
+    background = MapperSurface,
+    surfaceVariant = MapperSurfaceHigh,
+    onSurface = MapperOnSurface,
+    onBackground = MapperOnSurface,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40,
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = MapperGreenDark,
     onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    */
+    secondary = MapperGreen,
+    tertiary = MapperGreenDark,
 )
 
 @Composable
-fun KeySyncTheme(
+fun OpenMapperTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
